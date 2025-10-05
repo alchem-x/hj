@@ -6,125 +6,136 @@ import javax.swing.*;
 import java.awt.*;
 
 void main() {
-    ServerUI.createAndShowGUI();
+    var controller = new HttpServerController();
+    var ui = new ServerUI(controller);
+    ui.show();
 }
 
 static class HttpServerController {
-    private static HttpServer server;
+    private HttpServer server;
 
-    static void startServer() {
+    void startServer() {
         try {
-            server = HttpServer.create(new InetSocketAddress(8080), 0);
-            server.createContext("/hi", exchange -> {
+            this.server = HttpServer.create(new InetSocketAddress(8080), 0);
+            this.server.createContext("/hi", exchange -> {
                 try (var responseStream = exchange.getResponseBody()) {
                     var response = "Hello! Welcome to HJ server!";
                     exchange.sendResponseHeaders(200, response.getBytes().length);
                     responseStream.write(response.getBytes());
                 }
             });
-            server.setExecutor(null);
-            server.start();
+            this.server.setExecutor(null);
+            this.server.start();
             IO.println("Server started on port 8080");
         } catch (IOException ex) {
             throw new RuntimeException("Failed to start server: " + ex.getMessage(), ex);
         }
     }
 
-    static void stopServer() {
-        if (server != null) {
-            server.stop(0);
-            server = null;
+    void stopServer() {
+        if (this.server != null) {
+            this.server.stop(0);
+            this.server = null;
             IO.println("Server stopped");
         }
     }
 
-    static boolean isRunning() {
-        return server != null;
+    boolean isRunning() {
+        return this.server != null;
     }
 }
 
 static class ServerUI {
-    private static JButton startButton;
-    private static JButton stopButton;
-    private static JLabel statusLabel;
-    private static JLabel statusLight;
+    private final HttpServerController controller;
+    private JFrame frame;
+    private JButton startButton;
+    private JButton stopButton;
+    private JLabel statusLabel;
+    private JLabel statusLight;
 
-    static void createAndShowGUI() {
-        var frame = new JFrame("HTTP Server Control");
-        frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        frame.setSize(400, 400);
-        frame.setLayout(new BorderLayout());
-        frame.setLocationRelativeTo(null);
+    ServerUI(HttpServerController controller) {
+        this.controller = controller;
+        this.createUI();
+    }
 
-        // 状态指示灯面板
-        var statusPanel = new JPanel();
-        statusPanel.setLayout(new FlowLayout(FlowLayout.CENTER, 20, 20));
-        statusPanel.setBackground(Color.WHITE);
+    void show() {
+        SwingUtilities.invokeLater(() -> this.frame.setVisible(true));
+    }
 
-        statusLight = new JLabel();
-        statusLight.setPreferredSize(new Dimension(50, 50));
-        statusLight.setOpaque(true);
-        statusLight.setBackground(Color.GRAY);
-        statusLight.setBorder(BorderFactory.createLineBorder(Color.DARK_GRAY, 2));
+    private void createUI() {
+        this.frame = new JFrame("HTTP Server Control");
+        this.frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        this.frame.setSize(400, 400);
+        this.frame.setLayout(new BorderLayout());
+        this.frame.setLocationRelativeTo(null);
 
-        statusLabel = new JLabel("Server Status: Stopped");
-        statusLabel.setFont(new Font("Arial", Font.BOLD, 16));
+        // 主内容面板 - 用于居中放置所有组件
+        var mainPanel = new JPanel(new GridBagLayout());
+        mainPanel.setBackground(Color.WHITE);
 
-        statusPanel.add(statusLight);
-        statusPanel.add(statusLabel);
+        var gbc = new GridBagConstraints();
+        gbc.gridx = 0;
+        gbc.gridy = 0;
+        gbc.insets = new Insets(10, 10, 10, 10);
+
+        this.statusLabel = new JLabel("<html><center>🔴 Server Status<br>Stopped</center></html>");
+        this.statusLabel.setFont(new Font("Arial", Font.BOLD, 16));
+        mainPanel.add(this.statusLabel, gbc);
 
         // 按钮面板
         var buttonPanel = new JPanel();
         buttonPanel.setLayout(new FlowLayout(FlowLayout.CENTER, 20, 20));
         buttonPanel.setBackground(Color.WHITE);
 
-        startButton = new JButton("Start Server");
-        stopButton = new JButton("Stop Server");
-        stopButton.setEnabled(false);
+        this.startButton = new JButton("Start Server");
+        this.stopButton = new JButton("Stop Server");
+        this.stopButton.setEnabled(false);
 
-        startButton.setPreferredSize(new Dimension(120, 40));
-        stopButton.setPreferredSize(new Dimension(120, 40));
-        startButton.setFont(new Font("Arial", Font.BOLD, 14));
-        stopButton.setFont(new Font("Arial", Font.BOLD, 14));
+        this.startButton.setPreferredSize(new Dimension(120, 40));
+        this.stopButton.setPreferredSize(new Dimension(120, 40));
+        this.startButton.setFont(new Font("Arial", Font.BOLD, 14));
+        this.stopButton.setFont(new Font("Arial", Font.BOLD, 14));
 
-        startButton.addActionListener(e -> handleStartServer());
-        stopButton.addActionListener(e -> handleStopServer());
+        this.startButton.addActionListener(e -> this.handleStartServer());
+        this.stopButton.addActionListener(e -> this.handleStopServer());
 
-        buttonPanel.add(startButton);
-        buttonPanel.add(stopButton);
+        buttonPanel.add(this.startButton);
+        buttonPanel.add(this.stopButton);
 
         // 标题
         var titleLabel = new JLabel("HTTP Server Control Panel", JLabel.CENTER);
         titleLabel.setFont(new Font("Arial", Font.BOLD, 20));
         titleLabel.setBorder(BorderFactory.createEmptyBorder(20, 0, 20, 0));
 
-        frame.add(titleLabel, BorderLayout.NORTH);
-        frame.add(statusPanel, BorderLayout.CENTER);
-        frame.add(buttonPanel, BorderLayout.SOUTH);
+        // 内容面板 - 包含状态标签和按钮
+        var contentPanel = new JPanel(new BorderLayout());
+        contentPanel.setBackground(Color.WHITE);
+        contentPanel.add(mainPanel, BorderLayout.CENTER);
+        contentPanel.add(buttonPanel, BorderLayout.SOUTH);
 
-        frame.setVisible(true);
+        this.frame.add(titleLabel, BorderLayout.NORTH);
+        this.frame.add(contentPanel, BorderLayout.CENTER);
     }
 
-    private static void handleStartServer() {
+    private void handleStartServer() {
         try {
-            HttpServerController.startServer();
-            updateUIState(true);
+            this.controller.startServer();
+            this.updateUIState(true);
         } catch (Exception ex) {
-            JOptionPane.showMessageDialog(null, ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
+            JOptionPane.showMessageDialog(this.frame, ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
         }
     }
 
-    private static void handleStopServer() {
-        HttpServerController.stopServer();
-        updateUIState(false);
+    private void handleStopServer() {
+        this.controller.stopServer();
+        this.updateUIState(false);
     }
 
-    private static void updateUIState(boolean isRunning) {
+    private void updateUIState(boolean isRunning) {
         SwingUtilities.invokeLater(() -> {
-            startButton.setEnabled(!isRunning);
-            stopButton.setEnabled(isRunning);
-            statusLabel.setText("Server Status: " + (isRunning ? "Running on port 8080" : "Stopped"));
-            statusLight.setBackground(isRunning ? Color.GREEN : Color.GRAY);
+            this.startButton.setEnabled(!isRunning);
+            this.stopButton.setEnabled(isRunning);
+            this.statusLabel.setText("<html><center>" + (isRunning ? "🟢" : "🔴") + " Server Status<br>" + (isRunning ? "Running on port 8080" : "Stopped") + "</center></html>");
         });
     }
 }
